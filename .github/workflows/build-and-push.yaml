@@ -31,3 +31,10 @@ jobs:
           IMAGE=shashiacr.azurecr.io/nextops:${{ github.sha }}
           docker build -t $IMAGE .
           docker push $IMAGE
+
+
+
+
+
+
+          
