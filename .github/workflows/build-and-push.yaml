@@ -19,9 +19,9 @@ jobs:
       - name: Azure Login
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.NEXTOPS_AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.NEXTOPS_AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.NEXTOPS_AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Login to ACR
         run: az acr login --name shashiacr
@@ -31,5 +31,3 @@ jobs:
           IMAGE=shashiacr.azurecr.io/nextops:${{ github.sha }}
           docker build -t $IMAGE .
           docker push $IMAGE
-
-          
