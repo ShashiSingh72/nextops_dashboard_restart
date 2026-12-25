@@ -1,0 +1,62 @@
+name: Build and Deploy to AKS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-aks
+  cancel-in-progress: false
+
+env:
+  ACR_NAME: shashiacr
+  AKS_NAME: nextops-aks
+  IMAGE_NAME: nextops-dashboard
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set API URLs
+        run: |
+          cat > .env <<EOT
+          VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
+          VITE_COPILOT_API_BASE_URL=${{ vars.VITE_COPILOT_API_BASE_URL }}
+          EOT
+
+      - name: Build and push image
+        run: |
+          az acr login --name "$ACR_NAME"
+          ACR_SERVER=$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)
+          IMAGE="$ACR_SERVER/$IMAGE_NAME:${{ github.sha }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Connect to AKS
+        uses: azure/aks-set-context@v5
+        with:
+          resource-group: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          cluster-name: ${{ env.AKS_NAME }}
+
+      - name: Deploy
+        run: |
+          sed -i "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/app.yaml
+          kubectl apply -f k8s/app.yaml
+          kubectl rollout status deployment/nextops-dashboard --timeout=180s
+          kubectl get service nextops-dashboard
